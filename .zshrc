@@ -127,3 +127,5 @@ function autoloadvenv() {
       fi
   fi
 }
+
+alias dopy="./do.py"
