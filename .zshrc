@@ -1,5 +1,5 @@
 # If you come from bash you might have to change your $PATH.
-# export PATH=$HOME/bin:/usr/local/bin:$PATH
+export PATH=$HOME/bin:/usr/local/bin:$PATH:$HOME/.local/bin/
 
 # Path to your oh-my-zsh installation.
 export ZSH=/home/werner/.oh-my-zsh
@@ -8,22 +8,27 @@ export ZSH=/home/werner/.oh-my-zsh
 # See https://github.com/robbyrussell/oh-my-zsh/wiki/Themes
 # ZSH_THEME="bira"
 
-ZSH_THEME="dieter"
-ZSH_THEME="mrtazz"
-ZSH_THEME="nanotech"
-ZSH_THEME="pygmalion"
-ZSH_THEME="tjkirch"
-ZSH_THEME="ys"
+# ZSH_THEME="dieter"
+# ZSH_THEME="mrtazz"
+# ZSH_THEME="nanotech"
+# ZSH_THEME="pygmalion"
+# ZSH_THEME="tjkirch"
+#ZSH_THEME="ys"
 
 ZSH_THEME="random"
-ZSH_THEME="tjkirch-mod"
+ZSH_THEME="xiong-chiamiov"
+ZSH_THEME="ys"
+ZSH_THEME="ys"
+
+#ZSH_THEME="tjkirch-mod" # modded theme with exec time displayed.
+#
 # Set list of themes to load
 # Setting this variable when ZSH_THEME=random
 # cause zsh load theme from this variable instead of
 # looking in ~/.oh-my-zsh/themes/
 # An empty array have no effect
 # ZSH_THEME_RANDOM_CANDIDATES=( "robbyrussell" "agnoster" )
-ZSH_THEME_RANDOM_CANDIDATES=("dieter" "mrtazz" "pygmalion" "tjkirch")
+ZSH_THEME_RANDOM_CANDIDATES=("dieter" "xiong-chiamiov" "fino" "" "mrtazz" "pygmalion" "tjkirch")
 # Uncomment the following line to use case-sensitive completion.
 # CASE_SENSITIVE="true"
 
@@ -70,13 +75,27 @@ ZSH_CUSTOM=$HOME/.omz-custom/
 plugins=(
   git
   last-working-dir
-  jira
-  timer
-  virtualenv
+  #jira
+  #timer
+  #virtualenv
 )
 
 #export VIRTUAL_ENV_DISABLE_PROMPT=0
 source $ZSH/oh-my-zsh.sh
+
+## Import colorscheme from 'wal' asynchronously
+## &   # Run the process in the background.
+## ( ) # Hide shell job control messages.
+## Not supported in the "fish" shell.
+# (cat ~/.cache/wal/sequences &)
+#
+(cat $HOME/.config/wpg/sequences &)
+## Alternative (blocks terminal for 0-3ms)
+#cat ~/.cache/wal/sequences
+#
+## To add support for TTYs this line can be optionally added.
+source ~/.cache/wal/colors-tty.sh
+
 
 # User configuration
 
@@ -108,7 +127,9 @@ source $ZSH/oh-my-zsh.sh
 # alias ohmyzsh="mate ~/.oh-my-zsh"
 export TERM="xterm-256color"
 
-chpwd_functions+=(autoloadvenv)
+#alias jq-mongo="jq 'select(.msg == \"Slow query\") | {t, msg, attr: {q: .attr.command | @json, type: .attr.type, ns: .attr.ns, planSummary: .attr.planSummary, planningTimeMicros: .attr.planningTimeMicros, keysExamined: .attr.keysExamined, docsExamined: .attr.docsExamined, nreturned: .attr.nreturned, durationMillis: .attr.durationMillis, cpuNanos: .attr.cpuNanos}}'"
+alias jq-mongo='jq -f ~/jq-mongo'
+#chpwd_functions+=(autoloadvenv)
 function autoloadvenv() {
   #builtin cd "$@"
 
@@ -129,3 +150,22 @@ function autoloadvenv() {
 }
 
 alias dopy="./do.py"
+fpath+=(/home/werner/src/voss-deviceapi)
+
+. "$HOME/.local/bin/env"
+
+# Function to add paths to PATH if they don't already exist
+append_path() {
+  if [[ -d "$1" ]] && [[ ":$PATH:" != *":$1:"* ]]; then
+    export PATH="${PATH:+$PATH:}$1"
+  fi
+}
+
+export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git --exclude node_modules'
+export PATH="$HOME/.npm-global/bin:$PATH"
+source ~/.jira/.tok
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk
+
+claude-work() { CLAUDE_CONFIG_DIR=~/.claude-work claude "$@"; }
+
+

@@ -1,0 +1,11 @@
+# Colors
+background-color={background}
+text-color={foreground}
+border-color={color6}
+progress-color=over {color1}
+
+
+
+[urgency=high]
+border-color={color4}
+default-timeout=0

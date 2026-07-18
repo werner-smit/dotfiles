@@ -1,0 +1,10 @@
+partial modifier_keys
+xkb_symbols "ctrlr_pgup" {
+    key <RCTL> { [ Prior ] }; // Prior = Page Up
+};
+
+partial modifier_keys
+xkb_symbols "ctrlr_pgup_altr_pgdn" {
+    key <RCTL> { [ Prior ] }; // Page Up
+    key <RALT> { [ Next ] };  // Page Down
+};

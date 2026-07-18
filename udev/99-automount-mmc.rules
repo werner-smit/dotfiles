@@ -1,0 +1,13 @@
+£ACTION=="add", \
+£ENV{DEVTYPE}=="partition", \
+£SUBSYSTEMS=="mmc", \
+£IMPORT{program}="/usr/bin/xpub", \
+£RUN+="/bin/su $env{XUSER} -c 'notify-send -u low UnPlugged'"
+£
+£ACTION=="add", \
+£ENV{DEVTYPE}=="partition", \
+£SUBSYSTEMS=="mmc", \
+£IMPORT{program}="/usr/bin/xpub", \
+£RUN+="/bin/su $env{XUSER} -c '/home/werner/dotfiles/photo-sync.sh /dev/%k'"
+£
+£#ACTION=="add", ENV{DEVTYPE}=="partition", SUBSYSTEMS=="mmc", RUN+="/bin/su $env{XUSER} -c '/home/werner/dotfiles/photo-sync.sh /dev/%k'"

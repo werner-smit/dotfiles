@@ -1,0 +1,13 @@
+clear lock
+clear control
+clear mod1
+
+keycode 105 = Next NoSymbol Next
+keycode 108 = Prior NoSymbol Prior
+
+! capslock to escape
+keycode 66 = Escape
+
+!add control = 37
+add control = Control_L
+add mod1 = Alt_L
