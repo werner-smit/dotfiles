@@ -4,34 +4,49 @@
     "height": 30,
     "spacing": 1,
     "margin": 0,
-    "modules-left": ["sway/workspaces", "sway/mode", "custom/weather", "custom/quote"],
-        "modules-center": ["custom/playerctl", "idle_inhibitor"],                                                                           //battery   //disk     // uptime      //updates        // systray
+    "modules-left": ["sway/workspaces#main", "sway/mode", "sway/workspaces#fkeys", "custom/quote"],
+        "modules-center": ["custom/weather", "custom/playerctl", "idle_inhibitor"],                                                                           //battery   //disk     // uptime      //updates        // systray
     //"modules-right": ["clock", "pulseaudio", "backlight", "network", "cpu", "memory", "temperature", "battery", "disk", "custom/uptime", "custom/updates", "tray"],
-    "modules-right": ["pulseaudio", "disk",  "memory", "temperature", "load", "battery", "network", "custom/vpn",  "clock", "tray"],
+    "modules-right": ["pulseaudio", "backlight", "disk",  "memory", "temperature", "load", "battery", "network", "custom/vpn",  "clock", "tray"],
 
 
-    "sway/workspaces": {
+    "sway/workspaces#fkeys": {
         "disable-scroll": true,
         "all-outputs": false,
-        "format": "{name}",
+        "format": "{icon}",
         "format-icons": {
-            "1": "󰖟",
-            "2": "",
-            "3": "",
-            "4": "󰭹",
-            "5": "󰕧",
-            "6": "",
-            "7": "",
-            "8": "󰣇",
-            "9": "",
-            "10": ""
+            "11": "󰙴 1",
+            "12": "󰙴 2",
+            "13": "󰙴 3",
+            "14": "󰙴 4",
+            "19": "F9 󰋋",
+            "20": "F12 󰒋",
+            "default": ""
+        }
+    },
+
+    "sway/workspaces#main": {
+        "disable-scroll": true,
+        "all-outputs": false,
+        "format": "{icon}",
+        "format-icons": {
+            "1": "1 ",
+            "2": "2 󰖟",
+            "3": "3 󰭹",
+            "4": "4 ",
+            "5": "5",
+            "6": "6 ",
+            "7": "7 ",
+            "8": "8 󰈹",
+            "9": "9 ",
+            "10": "10",
+            "default": ""
         },
         "persistent_workspaces": {
             "1": [],
             "2": [],
             "3": [],
-            "4": [],
-            "5": []
+            "4": []
         }
     },
     "custom/vpn": {
@@ -183,8 +198,8 @@
     "backlight": {
         "format": "{icon} {percent}%",
         "format-icons": ["󰃞", "󰃟", "󰃠"],
-        "on-scroll-up": "brightnessctl set +5%",
-        "on-scroll-down": "brightnessctl set 5%-"
+        "on-scroll-up": "brightnessctl set 5%+",
+        "on-scroll-down": "brightnessctl --min-value=1 set 5%-"
     },
 
     "disk": {

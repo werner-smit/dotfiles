@@ -325,3 +325,35 @@ window#waybar {
     color: @red;
     border-bottom-color: @red;
 }
+
+/* F-key workspace group (AI sessions, music, services), spaced off the main list */
+#workspaces.fkeys {
+    margin-left: 30px;
+    margin-right: 20px;
+}
+
+/* Each workspaces module shows every workspace; hide the other group's buttons.
+   Their label is "" (format-icons default), so with no padding they take no space. */
+#workspaces.main button#sway-workspace-11,
+#workspaces.main button#sway-workspace-12,
+#workspaces.main button#sway-workspace-13,
+#workspaces.main button#sway-workspace-14,
+#workspaces.main button#sway-workspace-19,
+#workspaces.main button#sway-workspace-20,
+#workspaces.fkeys button#sway-workspace-1,
+#workspaces.fkeys button#sway-workspace-2,
+#workspaces.fkeys button#sway-workspace-3,
+#workspaces.fkeys button#sway-workspace-4,
+#workspaces.fkeys button#sway-workspace-5,
+#workspaces.fkeys button#sway-workspace-6,
+#workspaces.fkeys button#sway-workspace-7,
+#workspaces.fkeys button#sway-workspace-8,
+#workspaces.fkeys button#sway-workspace-9,
+#workspaces.fkeys button#sway-workspace-10 {
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+}

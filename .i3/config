@@ -21,17 +21,6 @@ set $screensaver betterlockscreen -l
 set $screensaver swaylock --screenshots --clock --indicator --indicator-radius 100 --indicator-thickness 7 --effect-blur 7x5 --effect-vignette 0.5:0.5 --ring-color bb00cc --key-hl-color 880033 --line-color 00000000 --inside-color 00000088 --separator-color 00000000 --grace 2 --fade-in 0.2
 
 
-#MultiMedia KeyBinds
-# Pulse Audio controls
-bindsym XF86AudioRaiseVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ +5% #increase sound volume
-bindsym XF86AudioLowerVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ -5% #decrease sound volume
-bindsym XF86AudioMute exec --no-startup-id pactl set-sink-mute @DEFAULT_SINK@ toggle # mute sound
-bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute 1 toggle # mute mic
-
-# Sreen brightness controls
-bindsym XF86MonBrightnessUp exec xbacklight -inc 20 # increase screen brightness
-bindsym XF86MonBrightnessDown exec xbacklight -dec 20 # decrease screen brightness
-
 # Touchpad controls
 # bindsym XF86TouchpadToggle exec /some/path/toggletouchpad.sh # toggle touchpad
 
@@ -50,30 +39,57 @@ bindsym $mod+comma exec playerctl -p playerctld previous
 
 bindsym --release $mod+n exec ~/bin/now
 
-#Startups
+bindsym Shift+Insert exec wtype "$(wl-paste --primary)";
+bindsym Control+space exec dunstctl close
+
+#MultiMedia KeyBinds
+# Pulse Audio controls
+bindsym XF86AudioRaiseVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ +5% #increase sound volume
+bindsym XF86AudioLowerVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ -5% #decrease sound volume
+bindsym XF86AudioMute exec --no-startup-id pactl set-sink-mute @DEFAULT_SINK@ toggle # mute sound
+bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute @DEFAULT_SOURCE@ toggle # mute mic
+
+# Sreen brightness controls
+bindsym XF86MonBrightnessUp exec brightnessctl set 10%+ # increase screen brightness
+bindsym XF86MonBrightnessDown exec brightnessctl --min-value=1 set 10%- # decrease screen brightness (never fully off)
+
+##################################################
+#Startup Section
+##################################################
 exec nm-applet
 
+# Disk automounter
+exec udiskie
+
+#wallpaper and colour manager
 exec --no-startup-id wpg -s $(wpg -c)
+
+#
 exec_always pkill waybar; cat ~/.cache/wal/waybar.css ~/.config/waybar/style.css > ~/.config/waybar/style-with-colors.css && waybar -c ~/.config/waybar/config -s ~/.config/waybar/style-with-colors.css
 # For some reason the wallpaper gets reset to the default on reload, so I have to set it again on reload. This is a
 # workaround for that.
 exec_always swaybg -i $HOME/.config/wpg/wallpapers/$(wpg -c) -m fill
 
 exec wl-paste -p --watch wl-copy
+# Clipboard history (browse with $mod+Shift+v)
+exec wl-paste --type text --watch cliphist store
+exec wl-paste --type image --watch cliphist store
 
 # idle screen lock and turn off screen
 exec swayidle -w  timeout 300 '$screensaver' timeout 600 'swaymsg "output * power off"'  resume 'swaymsg "output * power on"'
 
-bindsym Shift+Insert exec wtype "$(wl-paste --primary)";
+# Polkit
+exec --no-startup-id /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+exec dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
 
 # This needs to be exec_always because dunst restarts on wpg change.
 exec_always dunst
-bindsym Control+space exec dunstctl close
 
-# Polkit
-exec --no-startup-id /us/lib/polkit-gnome/polkit-gnome-authentication-agent-1
-exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
-exec dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+##################################################
+# End start up section
+##################################################
+
 
 # Style settings
 #new_window pixel 2
@@ -110,7 +126,7 @@ bindsym --release Control+Shift+l exec sleep 0.1 && $screensaver && xset dpms fo
 #bindsym Control+Shift+k exec sleep 1&& xset dpms force off 
 
 bindsym $mod+grave scratchpad show
-bindsym $mod+Shift+grave move scratchpad
+bindsym $mod+Shift+grave floating enable, resize set 90 ppt 90 ppt, move position center, move scratchpad
 
 #Take a screenshot #TODO: Make save location declared in a config like style at the top.
 bindsym --release $mod+p exec --no-startup-id name=$(date +%Y-%m-%d_%H-%M-%S).png && slurp | grim -g - - > ~/Pictures/screenshots/$name && echo -n "~/Pictures/screenshots/$name" | wl-copy && notify-send "~/Pictures/screenshots/$name Saved." #&& feh ~/Pictures/screenshots/$name
@@ -164,6 +180,8 @@ bindsym $mod+v split v
 
 # enter fullscreen mode for the focused container
 bindsym $mod+f fullscreen
+# maximize: fill the workspace but keep the bar, float above other windows
+bindsym $mod+Shift+f exec ~/bin/sway-maximize
 
 # change container layout (stacked, tabbed, toggle split)
 bindsym $mod+s layout stacking
@@ -201,8 +219,25 @@ bindsym $mod+9 workspace 9
 bindsym $mod+0 workspace 10
 
 
-bindsym $mod+F1 workspace 11:Music
-bindsym $mod+F2 workspace 12:GUI
+# Claude sessions
+bindsym $mod+F1 workspace 11
+bindsym $mod+F2 workspace 12
+bindsym $mod+F3 workspace 13
+bindsym $mod+F4 workspace 14
+bindsym $mod+F9 workspace 19
+
+bindsym $mod+Shift+F1 move container to workspace 11
+bindsym $mod+Shift+F2 move container to workspace 12
+bindsym $mod+Shift+F3 move container to workspace 13
+bindsym $mod+Shift+F4 move container to workspace 14
+bindsym $mod+Shift+F9 move container to workspace 19
+
+# Services (vpn, task servers, ...)
+bindsym $mod+F12 workspace 20
+bindsym $mod+Shift+F12 move container to workspace 20
+
+# jump to whichever window is asking for attention (e.g. a waiting Claude session)
+bindsym $mod+u [urgent=latest] focus
 
 # move focused container to workspace
 bindsym $mod+Shift+1 move container to workspace 1
@@ -274,13 +309,6 @@ set $urg_bg #ff0066
 set $inac_text #eee8d5
 set $inac_border #00ff00
 
-# class                 border  backgr. text    indicator
-client.focused          $sel_bg $sel_bg $sel_text #FF0000
-client.focused_inactive $sel_bg #333333 #fdf6e3 #ff0000
-client.unfocused        #333333 #333333 #fdf6e3 #292d2e
-client.urgent        #883333 #993333 #fdf6e3 #292d2e
-#
-
 #bindsym $mod+d exec dmenu_run -sb "$sel_bg" -sf "$sel_text" -fn "DejaVu Sans-16"
 #bindsym $mod+d exec wmenu-run -S "$sel_bg" -s "$sel_text" -f "Sans 16"
 
@@ -301,33 +329,14 @@ client.placeholder      $sel     $sel     $fg  $bg       $bg
 
 client.background       $bg
 
-# start dmenu (a program launcher)
-bindsym $mod+d exec dmenu_run -sb "$sel" -sf "$fg" -fn "Sans-16"
-#bindsym $mod+d exec dmenu-wl_run -sb "$sel" -sf "$fg" -fn "Sans-16"
-#exec_always --no-startup-id $HOME/.polybar/launch.sh
-
-#
-# Start i3bar to display a workspace bar (plus the system information i3status
-# finds out, if available)
-#bar {
-#    tray_output primary
-#    #status_command i3status
-#    #status_command i3blocks
-#
-#    binding_mode_indicator yes
-#    #font pango:Monospace 14
-#    colors 
-#    {
-#        # solarized
-#        background #111111
-#        statusline $inac_text
-#        separator #ff0066
-#        # colorclass <border> <background> <text>
-#        urgent_workspace #ff0066 #ff0066 #eee8d5
-#        focused_workspace $sel_border $sel_bg $sel_text
-#        active_workspace $sel_bg $sel_border $inac_text
-#        inactive_workspace $sel_text $sel_text $inac_text
-#    }
+# start fuzzel (a program launcher)
+#bindsym $mod+d exec dmenu_run -sb "$sel" -sf "$fg" -fn "Sans-16"
+bindsym $mod+d exec fuzzel
+# clipboard history picker
+bindsym $mod+Shift+v exec cliphist list | fuzzel --dmenu --prompt "clip> " | cliphist decode | wl-copy
+# snippets from ~/.config/snippets: type into focused window / copy to clipboard
+bindsym $mod+i exec ~/bin/snippet
+bindsym $mod+Shift+i exec ~/bin/snippet --copy
 
 # Monitor Setup
 output HDMI-A-2 position 0 0

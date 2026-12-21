@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# sway-maximize — toggle "maximize" on the focused window.
+#
+# Unlike fullscreen, the window fills only the workspace area (waybar and gaps
+# stay visible) and floats above the other windows.
+#
+# A tiled window leaves a placeholder window (a small foot terminal) in its
+# slot, so the layout underneath doesn't shift. Restoring swaps the window back
+# into that slot and closes the placeholder. The placeholder also exits on its
+# own if the maximized window is closed.
+#
+# State is kept in a hidden sway mark on the window:
+#   _max            was tiled     → placeholder app_id is sway-max-placeholder-<con_id>
+#   _max:x:y:w:h    was floating  → restore to that position and size
+#                                   (x/y relative to the workspace)
+#
+#   sway-maximize                      # toggle the focused window
+#   sway-maximize --placeholder <id>   # (internal) run inside the placeholder window
+set -euo pipefail
+
+ph_prefix=sway-max-placeholder
+
+con_exists() {
+    swaymsg -t get_tree | jq -e --argjson id "$1" 'any(.. | .id?; . == $id)' >/dev/null
+}
+
+con_by_app_id() {
+    swaymsg -t get_tree | jq -r --arg a "$1" '.. | select(.app_id? == $a) | .id' | head -n1
+}
+
+if [[ ${1:-} == --placeholder ]]; then
+    printf '\n  Placeholder for a maximized window.\n  It closes when the window is restored.\n'
+    while con_exists "$2"; do sleep 2; done
+    exit 0
+fi
+
+tree=$(swaymsg -t get_tree)
+
+# Focused window and the workspace it is on
+read -r ws_x ws_y ws_w ws_h < <(jq -r '
+    .. | select(.type? == "workspace")
+       | select([recurse(.nodes[]?, .floating_nodes[]?) | .focused] | any)
+       | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"' <<<"$tree")
+win=$(jq -c 'recurse(.nodes[]?, .floating_nodes[]?) | select(.focused)' <<<"$tree")
+
+# Nothing to do on an empty workspace, or on a placeholder itself
+[[ -n ${ws_x:-} && $(jq -r .type <<<"$win") != workspace ]] || exit 0
+[[ $(jq -r '.app_id // ""' <<<"$win") != "$ph_prefix"-* ]] || exit 0
+
+id=$(jq -r .id <<<"$win")
+mark=$(jq -r '[.marks[] | select(startswith("_max"))][0] // empty' <<<"$win")
+
+# Restore
+if [[ -n $mark ]]; then
+    swaymsg -q "[con_id=$id] unmark $mark"
+    if [[ $mark == _max ]]; then
+        ph=$(con_by_app_id "$ph_prefix-$id")
+        if [[ -n $ph ]]; then
+            # Re-tile next to the placeholder, take its slot, then drop it
+            swaymsg -q "[con_id=$ph] focus"
+            swaymsg -q "[con_id=$id] floating disable"
+            swaymsg -q "[con_id=$id] swap container with con_id $ph"
+            swaymsg -q "[con_id=$ph] kill"
+            swaymsg -q "[con_id=$id] focus"
+        else
+            swaymsg -q "[con_id=$id] floating disable"
+        fi
+    else
+        IFS=: read -r _ x y w h <<<"$mark"
+        swaymsg -q "[con_id=$id] resize set $w px $h px, move position $x px $y px"
+    fi
+    exit 0
+fi
+
+# Maximize. Float first in its own command: chained after `floating enable`
+# in the same command, the resize of a just-tiled window is ignored.
+maximize() {
+    swaymsg -q "[con_id=$id] floating enable"
+    swaymsg -q "[con_id=$id] resize set $ws_w px $ws_h px, move position 0 0, focus"
+}
+
+if [[ $(jq -r .type <<<"$win") == floating_con ]]; then
+    mark=$(jq -r --argjson wx "$ws_x" --argjson wy "$ws_y" \
+        '"_max:\(.rect.x - $wx):\(.rect.y - $wy):\(.rect.width):\(.rect.height)"' <<<"$win")
+    swaymsg -q "[con_id=$id] mark --add $mark"
+    maximize
+    exit 0
+fi
+
+swaymsg -q "[con_id=$id] mark --add _max"
+
+# Open the placeholder next to the window and wait for it to map
+setsid -f foot --app-id "$ph_prefix-$id" --title "maximized window placeholder" \
+    "$0" --placeholder "$id" >/dev/null 2>&1
+ph=
+for _ in $(seq 40); do
+    ph=$(con_by_app_id "$ph_prefix-$id")
+    [[ -n $ph ]] && break
+    sleep 0.05
+done
+
+if [[ -n $ph ]]; then
+    # Placeholder takes the window's slot; the window takes the new one and floats out of it
+    swaymsg -q "[con_id=$id] swap container with con_id $ph"
+fi
+maximize
