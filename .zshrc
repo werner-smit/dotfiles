@@ -150,7 +150,6 @@ function autoloadvenv() {
 }
 
 alias dopy="./do.py"
-fpath+=(/home/werner/src/voss-deviceapi)
 
 . "$HOME/.local/bin/env"
 
