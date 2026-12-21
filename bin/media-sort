@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# media-sort — sort photos and videos into date folders by capture time.
+#
+# Date is resolved per file, first hit wins:
+#   1. the filename    (DJI_, IMG_, PXL_, PHOTO-, WhatsApp, scrot, plain YYYYMMDD_hhmmss)
+#   2. embedded metadata (exiv2 for stills, ffprobe for video) — for DSC01234.JPG etc.
+#   3. mtime           (warns; --strict refuses instead)
+#
+#   media-sort                        # dry run, per-day, on current dir
+#   media-sort --apply                # actually move
+#   media-sort --by date --apply      # 2026-08-03/   (no DayNN prefix)
+#   media-sort --by month --apply     # 2026-08/
+#   media-sort --by year  --apply     # 2026/
+#   media-sort --copy --apply         # copy instead of move
+#   media-sort --strict               # fail on files with no reliable date
+#   media-sort --cutoff 4             # a "day" starts at 04:00 (default)
+#   media-sort --start 2026-08-04     # force which date is Day01 (--by day only)
+#   media-sort --flatten --apply      # undo: move everything back up
+#
+# Layout produced:
+#   day    Day01_2026-08-03/   numbered from the first day shot, or from --start
+#   date   2026-08-03/
+#   month  2026-08/
+#   year   2026/
+set -euo pipefail
+
+DIR="."; CUTOFF=4; START=""; APPLY=0; FLATTEN=0; BY=day; COPY=0; STRICT=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --apply)   APPLY=1 ;;
+    --flatten) FLATTEN=1 ;;
+    --copy)    COPY=1 ;;
+    --strict)  STRICT=1 ;;
+    --by)      BY="${2:-}"; shift ;;
+    --cutoff)  CUTOFF="${2:-}"; shift ;;
+    --start)   START="${2:-}"; shift ;;
+    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \?//'; exit 0 ;;
+    -*) echo "unknown option: $1" >&2; exit 2 ;;
+    *)  DIR="$1" ;;
+  esac
+  shift
+done
+case "$BY" in day|date|month|year) ;; *) echo "--by must be day, date, month or year" >&2; exit 2 ;; esac
+[ -d "$DIR" ] || { echo "not a directory: $DIR" >&2; exit 2; }
+cd "$DIR"
+
+if [ -n "$START" ] && [ "$BY" != day ]; then
+  echo "note: --start only applies to '--by day'; ignored for '--by $BY'" >&2
+fi
+
+run() { if [ "$APPLY" = 1 ]; then "$@"; else echo "  would: $*"; fi; }
+
+# folder shapes this tool creates — used to skip them on re-runs and to undo
+is_ours() {
+  [[ "$1" =~ ^Day[0-9]{2}_[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] ||
+  [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] ||
+  [[ "$1" =~ ^[0-9]{4}-[0-9]{2}$ ]] ||
+  [[ "$1" =~ ^[0-9]{4}$ ]]
+}
+
+if [ "$FLATTEN" = 1 ]; then
+  moved=0
+  for d in */; do
+    d="${d%/}"
+    is_ours "$d" || continue
+    while IFS= read -r -d '' f; do
+      run mv -n -- "$f" .
+      moved=$((moved + 1))
+    done < <(find "$d" -mindepth 1 -maxdepth 1 -type f -print0)
+    run rmdir -- "$d"
+  done
+  echo "$moved files"
+  [ "$APPLY" = 1 ] || echo "(dry run — nothing moved; add --apply)"
+  exit 0
+fi
+
+YEAR_NOW=$(date +%Y); YEAR_MAX=$((YEAR_NOW + 1))
+
+# ---- tier 1: filename ------------------------------------------------------
+# Echoes "YYYYMMDDhhmmss", or nothing. Patterns are anchored to a recognised
+# prefix or to the whole name, never a loose digit grab — otherwise serial
+# numbers like DSC01999.JPG parse as a year.
+from_name() {
+  local n="$1" d="" t=""
+  if [[ "$n" =~ ^DJI_([0-9]{8})([0-9]{6})_ ]]; then                       # DJI_20260803234313_0001_D.MP4
+    d="${BASH_REMATCH[1]}"; t="${BASH_REMATCH[2]}"
+  elif [[ "$n" =~ ^(IMG|VID|PXL|MVIMG)[_-]([0-9]{8})[_-]([0-9]{6}) ]]; then # IMG_20260803_234313.jpg
+    d="${BASH_REMATCH[2]}"; t="${BASH_REMATCH[3]}"
+  elif [[ "$n" =~ ^(IMG|VID)-([0-9]{8})-WA[0-9]+ ]]; then                  # WhatsApp: date only
+    d="${BASH_REMATCH[2]}"; t="120000"
+  elif [[ "$n" =~ ^(PHOTO|VIDEO)-([0-9]{4})-([0-9]{2})-([0-9]{2})-([0-9]{2})-([0-9]{2})-([0-9]{2}) ]]; then
+    d="${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
+    t="${BASH_REMATCH[5]}${BASH_REMATCH[6]}${BASH_REMATCH[7]}"
+  elif [[ "$n" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})[_T]([0-9]{2})[-:]([0-9]{2})[-:]([0-9]{2}) ]]; then
+    d="${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}"            # scrot: 2026-08-03_23-43-13.png
+    t="${BASH_REMATCH[4]}${BASH_REMATCH[5]}${BASH_REMATCH[6]}"
+  elif [[ "$n" =~ ^([0-9]{8})_([0-9]{6}) ]]; then                          # 20260803_234313.jpg
+    d="${BASH_REMATCH[1]}"; t="${BASH_REMATCH[2]}"
+  elif [[ "$n" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})[^0-9] ]]; then         # 2026-08-03-whatever
+    d="${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}"; t="120000"
+  else
+    return 1
+  fi
+  local y="${d:0:4}" mo="${d:4:2}" da="${d:6:2}"
+  [ "$y" -ge 1990 ] && [ "$y" -le "$YEAR_MAX" ] || return 1
+  [ "$((10#$mo))" -ge 1 ] && [ "$((10#$mo))" -le 12 ] || return 1
+  [ "$((10#$da))" -ge 1 ] && [ "$((10#$da))" -le 31 ] || return 1
+  printf '%s%s' "$d" "$t"
+}
+
+# ---- tier 2: embedded metadata ---------------------------------------------
+from_meta() {
+  local f="$1" raw="" y
+  case "${f,,}" in
+    *.jpg|*.jpeg|*.tif|*.tiff|*.dng|*.cr2|*.nef|*.arw|*.raf|*.orf|*.rw2|*.png|*.heic|*.webp)
+      command -v exiv2 >/dev/null || return 1
+      raw=$(exiv2 -g Exif.Photo.DateTimeOriginal -Pv "$f" 2>/dev/null | head -1)
+      [ -n "$raw" ] || raw=$(exiv2 -g Exif.Image.DateTime -Pv "$f" 2>/dev/null | head -1)
+      # "2026:08:03 23:43:13"
+      raw="${raw//[: ]/}"
+      ;;
+    *.mp4|*.mov|*.mkv|*.avi|*.m4v|*.mts|*.webm|*.lrf|*.insv)
+      command -v ffprobe >/dev/null || return 1
+      raw=$(ffprobe -v quiet -show_entries format_tags=creation_time \
+            -of default=nw=1:nk=1 "$f" 2>/dev/null | head -1)
+      # "2026-08-03T23:43:13.000000Z"
+      raw="${raw%%.*}"; raw="${raw//[-:TZ]/}"
+      ;;
+    *) return 1 ;;
+  esac
+  [ "${#raw}" -ge 8 ] || return 1
+  raw="${raw:0:14}"
+  while [ "${#raw}" -lt 14 ]; do raw="${raw}0"; done
+  y="${raw:0:4}"
+  [ "$y" -ge 1990 ] 2>/dev/null && [ "$y" -le "$YEAR_MAX" ] || return 1
+  printf '%s' "$raw"
+}
+
+# effective date of a capture: rolled back one day if shot before CUTOFF o'clock,
+# so a session running past midnight stays in one folder
+effdate() {
+  local d="${1:0:8}" h="${1:8:2}"
+  if [ "$((10#$h))" -lt "$((10#$CUTOFF))" ]; then
+    date -d "$d -1 day" +%Y-%m-%d
+  else
+    date -d "${d:0:4}-${d:4:2}-${d:6:2}" +%Y-%m-%d
+  fi
+}
+
+# ---- pass 1: resolve a date for every file ---------------------------------
+declare -A EFF; EARLIEST=""; UNDATED=(); FELLBACK=0; SRC_NAME=0; SRC_META=0
+while IFS= read -r -d '' f; do
+  n="${f#./}"
+  case "$n" in .*) continue ;; esac              # skip dotfiles
+  ts=""
+  if ts=$(from_name "$n"); then
+    SRC_NAME=$((SRC_NAME + 1))
+  elif ts=$(from_meta "$n"); then
+    SRC_META=$((SRC_META + 1))
+  else
+    if [ "$STRICT" = 1 ]; then UNDATED+=("$n"); continue; fi
+    ts=$(date -r "$n" +%Y%m%d%H%M%S)
+    echo "warn: no date in name or metadata, using mtime: $n" >&2
+    FELLBACK=$((FELLBACK + 1))
+  fi
+  e=$(effdate "$ts"); EFF["$n"]="$e"
+  if [ -z "$EARLIEST" ] || [[ "$e" < "$EARLIEST" ]]; then EARLIEST="$e"; fi
+done < <(find . -mindepth 1 -maxdepth 1 -type f -print0)
+
+if [ "$STRICT" = 1 ] && [ "${#UNDATED[@]}" -gt 0 ]; then
+  echo "no reliable date for ${#UNDATED[@]} file(s):" >&2
+  printf '  %s\n' "${UNDATED[@]}" >&2
+  exit 1
+fi
+[ "${#EFF[@]}" -gt 0 ] || { echo "no files to sort in $(pwd)"; exit 1; }
+
+[ -n "$START" ] || START="$EARLIEST"
+S=$(date -d "$START 12:00" +%s)
+
+# ---- pass 2: move into the bucket for the chosen granularity ---------------
+declare -A COUNT; DUPES=0; RENAMED=0
+for n in "${!EFF[@]}"; do
+  e="${EFF[$n]}"
+  case "$BY" in
+    year)  dest="${e:0:4}" ;;
+    month) dest="${e:0:7}" ;;
+    date)  dest="$e" ;;
+    day)
+      d=$(( ( $(date -d "$e 12:00" +%s) - S ) / 86400 + 1 ))
+      if [ "$d" -lt 1 ]; then dest="Day00_$e"; else dest=$(printf 'Day%02d_%s' "$d" "$e"); fi ;;
+  esac
+
+  target="$dest/$n"
+  if [ -e "$target" ]; then
+    if cmp -s -- "$n" "$target"; then
+      echo "dupe: $n already in $dest with identical content — skipping" >&2
+      DUPES=$((DUPES + 1)); continue
+    fi
+    base="${n%.*}"; ext="${n##*.}"
+    [ "$base" = "$n" ] && ext=""
+    i=2
+    while [ -e "$dest/${base}_$i${ext:+.$ext}" ]; do i=$((i + 1)); done
+    target="$dest/${base}_$i${ext:+.$ext}"
+    echo "clash: $n differs from the one in $dest — filing as $(basename "$target")" >&2
+    RENAMED=$((RENAMED + 1))
+  fi
+
+  if [ -z "${COUNT[$dest]:-}" ] && [ ! -d "$dest" ]; then run mkdir -p "$dest"; fi
+  if [ "$COPY" = 1 ]; then run cp -n -- "$n" "$target"; else run mv -n -- "$n" "$target"; fi
+  COUNT["$dest"]=$(( ${COUNT["$dest"]:-0} + 1 ))
+done
+
+echo
+total=0
+for k in $(printf '%s\n' "${!COUNT[@]}" | sort); do
+  printf '%-22s %5d files\n' "$k" "${COUNT[$k]}"
+  total=$((total + COUNT[$k]))
+done
+printf '%-22s %5d\n' "TOTAL" "$total"
+echo "dates from: filename $SRC_NAME, metadata $SRC_META, mtime $FELLBACK"
+[ "$DUPES"   -gt 0 ] && echo "skipped $DUPES identical duplicate(s)"
+[ "$RENAMED" -gt 0 ] && echo "renamed $RENAMED clashing file(s)"
+[ "$APPLY" = 1 ] || echo $'\n(dry run — nothing moved; add --apply)'
+exit 0

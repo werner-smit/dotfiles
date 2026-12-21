@@ -34,7 +34,7 @@ create_symlinks() {
     done
 }
 
-EXCLUDES=".git . .."
+EXCLUDES=".git . .. applications"
 
 DFPATH=$(dirname $(readlink -f "$0"))
 INSTALLPATH="$(realpath ~/)"
@@ -47,6 +47,13 @@ create_symlinks "$DFPATH" "$INSTALLPATH" "$EXCLUDES"
 DOTCONFIG_PATH="$DFPATH/dotconfig"
 if [ -d "$DOTCONFIG_PATH" ]; then
     create_symlinks "$DOTCONFIG_PATH" "$CONFIG_INSTALL_PATH" ""
+fi
+
+# Symlink desktop entries individually (the target dir also holds app-generated entries)
+APPLICATIONS_PATH="$DFPATH/applications"
+if [ -d "$APPLICATIONS_PATH" ]; then
+    mkdir -p ~/.local/share/applications
+    create_symlinks "$APPLICATIONS_PATH" "$(realpath ~/.local/share/applications)" ""
 fi
 
 echo "Installation done."

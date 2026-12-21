@@ -1,0 +1,6 @@
+#!/bin/sh
+# Ring the terminal bell of the Claude Code session that ran this hook.
+# With foot's [bell] urgent=yes, sway marks that workspace urgent ($mod+u jumps to it).
+tty=$(ps -o tty= -p "$PPID" | tr -d ' ')
+[ -n "$tty" ] && [ "$tty" != "?" ] && printf '\a' > "/dev/$tty"
+exit 0

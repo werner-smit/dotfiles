@@ -163,9 +163,12 @@ append_path() {
 
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git --exclude node_modules'
 export PATH="$HOME/.npm-global/bin:$PATH"
-source ~/.jira/.tok
 export JAVA_HOME=/usr/lib/jvm/java-25-openjdk
 
 claude-work() { CLAUDE_CONFIG_DIR=~/.claude-work claude "$@"; }
 
 
+
+# Machine-specific settings and secrets (API keys, tokens).
+# Lives outside the dotfiles repo so it never gets committed.
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local

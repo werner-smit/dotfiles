@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# snippet — pick a snippet with fuzzel and type it (or copy it).
+#
+# Snippets live in $SNIPPET_DIR (default ~/.config/snippets), one per file:
+#   - the path relative to that dir is the menu label   (git/log-graph)
+#   - plain files are used as-is                         (commands, addresses, ...)
+#   - executable files are run and their stdout is used  (dates, anything dynamic)
+#   - dotfiles and dot-directories are ignored
+#   - a single trailing newline is stripped
+#
+#   snippet            # pick, then type into the focused window (wtype)
+#   snippet --copy     # pick, then copy to the clipboard (wl-copy)
+#   snippet --list     # print the labels and exit
+#
+# Typing sends newlines as Enter, so a multi-line snippet typed into a
+# terminal runs line by line. Use --copy for those.
+set -euo pipefail
+
+dir="${SNIPPET_DIR:-$HOME/.config/snippets}"
+mode=type
+
+case "${1:-}" in
+    --copy) mode=copy ;;
+    --list) mode=list ;;
+    "") ;;
+    *) echo "usage: snippet [--copy|--list]" >&2; exit 2 ;;
+esac
+
+if [[ ! -d $dir ]]; then
+    notify-send "snippet" "No snippet dir: $dir"
+    exit 1
+fi
+
+labels=$(cd -- "$dir" && find -L . -name '.*' ! -name . -prune -o -type f -print | sed 's|^\./||' | sort)
+
+if [[ $mode == list ]]; then
+    printf '%s\n' "$labels"
+    exit 0
+fi
+
+label=$(printf '%s\n' "$labels" | fuzzel --dmenu --prompt "snippet> ") || exit 0
+[[ -n $label ]] || exit 0
+file="$dir/$label"
+
+if [[ -x $file ]]; then
+    text=$("$file")
+else
+    text=$(<"$file")
+fi
+# $(...) already dropped trailing newlines, so text ends cleanly
+
+if [[ $mode == copy ]]; then
+    printf '%s' "$text" | wl-copy
+    notify-send "snippet" "Copied $label"
+else
+    # Give focus a moment to return from fuzzel to the target window
+    sleep 0.1
+    printf '%s' "$text" | wtype -
+fi
