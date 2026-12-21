@@ -149,7 +149,6 @@ function autoloadvenv() {
   fi
 }
 
-alias dopy="./do.py"
 
 . "$HOME/.local/bin/env"
 
